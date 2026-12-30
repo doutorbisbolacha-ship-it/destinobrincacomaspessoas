@@ -1,0 +1,37 @@
+name: Build mod
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Extrair o zip (se o projeto foi enviado compactado)
+        run: |
+          if [ ! -f build.gradle ]; then
+            for f in *.zip; do unzip -o "$f"; done
+          fi
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: '8.8'
+      - name: Compilar
+        run: |
+          set -o pipefail
+          gradle build --stacktrace 2>&1 | tee build.log
+      - name: Mostrar os erros na pagina do build
+        if: failure()
+        run: |
+          {
+            echo '## Erros (copie e envie ao Claude)'
+            echo '```'
+            grep -E -A4 'error:|What went wrong' build.log | head -150
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: destino-mod
+          path: build/libs/*.jar
+          if-no-files-found: error
